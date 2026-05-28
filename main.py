@@ -1,4 +1,5 @@
-from time import perf_counter
+from time import perf_counter, sleep
+from threading import Thread
 
 from pynput import keyboard, mouse
 from pynput.keyboard import Key, KeyCode
@@ -10,30 +11,31 @@ keys = []
 
 
 def on_click(x: int, y: int, button: Button, pressed: bool) -> None:
-    global keys
+    global keys, start_time
 
     status = "click_down" if pressed else "click_up"
-    click_type = "right" if button == Button.right else "left"
     time = perf_counter() - start_time
+    start_time = perf_counter()
 
-    if recording and pressed:
-        keys.append([time, status, click_type, (x, y)])
+    if recording:
+        keys.append([time, status, button, (x, y)])
 
 
 def on_scroll(x: int, y: int, dx: int, dy: int) -> None:
-    global keys
+    global keys, start_time
 
-    status = f"scroll_{'down' if dy < 0 else 'up'}"
     time = perf_counter() - start_time
+    start_time = perf_counter()
 
     if recording:
-        keys.append([time, status, (x, y)])
+        keys.append([time, "scroll", (dx, dy)])
 
 
 def on_press(key: Key | KeyCode) -> bool | None:
     global recording, keys, start_time
 
     time = perf_counter() - start_time
+    start_time = perf_counter()
 
     match key:
         case Key.f8:
@@ -45,13 +47,47 @@ def on_press(key: Key | KeyCode) -> bool | None:
             else:
                 print("Recording Stopped")
 
+        case Key.f9:
+            print("Running Macro")
+            thread = Thread(target=run)
+            thread.start()
+
         case Key.f10:
             print("Finishing Listeners")
             return False
 
+        # TODO: Salvar teclas de atalho
         case _:
             keys.append([time, "key_pressed", key])
 
+
+def run():
+    copy_keys = keys.copy()
+    mouse_controller = mouse.Controller()
+    keyboard_controller = keyboard.Controller()
+    
+    for key in copy_keys:
+        print(key)
+        sleep(key[0])
+
+        match key[1]:
+            case "click_down":
+                mouse_controller.position = key[3]
+                mouse_controller.click(key[2])
+
+            case "click_up":
+                mouse_controller.position = key[3]
+                mouse_controller.release(key[2])
+
+            # TODO: Fazer o case do Scroll
+                
+            case "key_pressed":
+                keyboard_controller.press(key[2])
+                keyboard_controller.release(key[2])
+
+
+
+    return
 
 if __name__ == "__main__":
     print("Press F8 to start/stop recording, F9 to Run, F10 to exit script")
@@ -62,5 +98,4 @@ if __name__ == "__main__":
     ):
         k_listener.join()
 
-    print(keys)
     print("End.")
