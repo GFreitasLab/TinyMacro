@@ -56,9 +56,17 @@ def on_press(key: Key | KeyCode) -> bool | None:
             print("Finishing Listeners")
             return False
 
-        # TODO: Salvar teclas de atalho
         case _:
             keys.append([time, "key_pressed", key])
+
+
+def on_release(key: Key | KeyCode) -> bool | None:
+    global recording, keys, start_time
+
+    time = perf_counter() - start_time
+    start_time = perf_counter()
+
+    keys.append([time, "key_released", key])
 
 
 def run():
@@ -67,7 +75,6 @@ def run():
     keyboard_controller = keyboard.Controller()
     
     for key in copy_keys:
-        print(key)
         sleep(key[0])
 
         match key[1]:
@@ -83,19 +90,16 @@ def run():
                 
             case "key_pressed":
                 keyboard_controller.press(key[2])
+            
+            case "key_released":
                 keyboard_controller.release(key[2])
 
-
-
-    return
 
 if __name__ == "__main__":
     print("Press F8 to start/stop recording, F9 to Run, F10 to exit script")
 
     with (
-        keyboard.Listener(on_press=on_press) as k_listener,
+        keyboard.Listener(on_press=on_press, on_release=on_release) as k_listener,
         mouse.Listener(on_click=on_click, on_scroll=on_scroll) as m_listener,
     ):
         k_listener.join()
-
-    print("End.")
